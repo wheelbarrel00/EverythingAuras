@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.1-beta] - 2026-12-02
+
+Everything in this version is for both Retail and WoW Forever, unless a line says otherwise.
+
+### Improvements
+
+- The Crowd Controlled trigger handles the loss-of-control details the game now keeps secret. Its type and interrupt school filters cannot match while those details are secret, and its options say so (not yet tested in game during a stun)
+- Automated chat messages set to Emote are sent only inside instances, like Say and Yell
+- Updated to M33kAuras 5.20.7-rg4-m102
+
+### Bug Fixes
+
+- On Retail, the raid difficulties added in 12.1.7 no longer print an "Unknown difficulty id found" message at login
+- Picking or moving an aura in the options no longer errors when its frame strata is secret (not yet tested in game with a secret frame strata)
+
 ## [0.7.0-beta] - 2026-11-26
 
 Everything in this version is for both Retail and WoW Forever, unless a line says otherwise.
