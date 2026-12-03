@@ -15,7 +15,7 @@ c9866059	2026-08-30	applied	fix: mark increasing warning severity as mixed	batch
 a7374a02	2026-09-05	applied	fix: clean up profiling state when deleting an aura	batch 1, pair with 51b39fb6
 51b39fb6	2026-09-05	applied	fix: retain profiling start and stop invariants	batch 1, nets out a7374a02's guard
 feef5a83	2026-10-02	applied	WeakAuras: Update security	batch 1, sandbox blocks pet abandon, macro delete, guild disband, trade money
-3c1d7d2c	2026-11-13	deferred	Fix use the correct option path in color descriptions	next release after 0.7.1, options only
-b6a49476	2026-11-13	deferred	Fix refresh aura thumbnails after pasting settings	next release after 0.7.1, options only
+3c1d7d2c	2026-11-13	applied	Fix use the correct option path in color descriptions	after 0.7.1, options only, plus EA: a mixed color shows white because the swatch throws on nil
+b6a49476	2026-11-13	applied	Fix refresh aura thumbnails after pasting settings	after 0.7.1, by hand: the paste code lives in DisplayEntryActions.lua, and UpdateThumbnail already takes an ID or data
 e3f820cf	2026-10-04	deferred	Add Copy to Triggers, Sub Elements, Conditions and Author Options	new feature, needs its own plan
 3692082f	2026-11-23	skipped	Update WeakAurasModelPaths from wago.tools	Classic model paths, the model-path refresh stays out

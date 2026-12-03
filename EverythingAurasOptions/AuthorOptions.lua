@@ -237,7 +237,7 @@ local function descColor(option, key)
           desc,
           ("%s #%i: %.2f %.2f %.2f %.2f"):format(
             id,
-            childOption.path[#childOption.path],
+            optionData.path[#optionData.path],
             unpack(childOption[key])
           )
         )
@@ -371,6 +371,8 @@ local function getColor(option, key)
     if option[key] then
       return unpack(option[key])
     end
+    -- Everything Auras: the swatch's SetVertexColor throws on nil here, so mixed values show white
+    return 1, 1, 1, 1
   end
 end
 
@@ -388,6 +390,7 @@ local function getUserColor(option)
         return unpack(firstValue)
       end
     end
+    return 1, 1, 1, 1
   end
 end
 

@@ -86,6 +86,7 @@ function OptionsPrivate.PasteDisplayButtonSettings(data)
     for child in OptionsPrivate.Private.TraverseLeafs(data) do
       copyAuraPart(clipboard.source, child, clipboard.part)
       EverythingAuras.Add(child)
+      EverythingAuras.UpdateThumbnail(child)
       EverythingAuras.ClearAndUpdateOptions(child.id)
     end
   else
