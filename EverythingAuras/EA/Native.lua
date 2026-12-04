@@ -1756,7 +1756,8 @@ local function BuildButton(record, button)
   local kind = VARIANT_KINDS[record.variant] or "icon"
   record.kind = kind
   if kind == "icon" or kind == "bar" then
-    local icon = button:CreateTexture(nil, "ARTWORK")
+    -- On BACKGROUND like the aura's own icon, so a swipe on the button's level draws over it.
+    local icon = button:CreateTexture(nil, kind == "icon" and "BACKGROUND" or "ARTWORK")
     icon:SetAllPoints(button)
     button:SetIcon(icon)
     record.icon = icon
@@ -1956,8 +1957,7 @@ function StyleIcon(record, data, region, icon, level)
     icon:SetDesaturation(region.icon:GetDesaturation())
   end
   if record.kind == "icon" then
-    -- The icon is the button's own texture, so a swipe on the button's level draws under it.
-    record.cooldown:SetFrameLevel(level + 1)
+    record.cooldown:SetFrameLevel(level)
     if not record.always then
       -- A texture's alpha is its vertex color's alpha, so the color comes from the aura's setting, not its icon.
       local r, g, b, a = region:GetColor()
@@ -2323,6 +2323,24 @@ local function GroupParent(data)
   return type(parent) == "table" and parent.regionType == "dynamicgroup" and parent or nil
 end
 
+-- A region's strata can read secret, so Blizzard's copy falls back to the strata the aura is set to.
+local function StrataOf(region, data)
+  local strata = region:GetFrameStrata()
+  if not issecretvalue(strata) then
+    return strata
+  end
+  local configured = data.frameStrata ~= 1 and Private.frame_strata_types[data.frameStrata]
+  if configured then
+    return configured
+  end
+  local parent = region:GetParent()
+  strata = parent and parent:GetFrameStrata()
+  if strata and not issecretvalue(strata) then
+    return strata
+  end
+  return "MEDIUM"
+end
+
 local function Configure(data, region)
   local uid = data.uid
   local record = records[uid]
@@ -2427,7 +2445,7 @@ local function Configure(data, region)
   container:ClearAllPoints()
   container:SetAllPoints(region)
   container:SetScale(region:GetEffectiveScale() / UIParent:GetEffectiveScale())
-  container:SetFrameStrata(region:GetFrameStrata())
+  container:SetFrameStrata(StrataOf(region, data))
   -- One level under the region, so the button lands on the region's own level, under its texts and borders.
   container:SetFrameLevel(math.max(0, region:GetFrameLevel() - 1))
   container:SetAlpha(record.always and AlwaysLook(data, true).alpha or data.alpha or 1)
@@ -2436,7 +2454,7 @@ local function Configure(data, region)
     local under = record.under
     under:ClearAllPoints()
     under:SetAllPoints(region)
-    under:SetFrameStrata(region:GetFrameStrata())
+    under:SetFrameStrata(StrataOf(region, data))
     under:SetFrameLevel(math.max(0, region:GetFrameLevel() - 2))
   end
   if record.variant == "icon" then
@@ -2722,7 +2740,7 @@ local function ConfigureGroup(groupData)
   local point = groupData.selfPoint or "TOP"
   container:ClearAllPoints()
   container:SetPoint(point, groupRegion, point)
-  container:SetFrameStrata(groupRegion:GetFrameStrata())
+  container:SetFrameStrata(StrataOf(groupRegion, groupData))
   container:SetFrameLevel(groupRegion:GetFrameLevel() + 1)
   container:SetScale(groupRegion:GetEffectiveScale() / UIParent:GetEffectiveScale())
   container:SetAlpha(groupData.alpha or 1)

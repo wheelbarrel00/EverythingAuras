@@ -54,7 +54,11 @@ local function NewWidget(parent)
   widget.Hide = function(self) self.visible = false end
   widget.SetShown = function(self, shown) self.visible = shown and true or false end
   widget.SetFrameLevel = function(self, level) self.level = level end
-  widget.CreateTexture = function(self) return NewWidget(self) end
+  widget.CreateTexture = function(self, _, layer)
+    local texture = NewWidget(self)
+    texture.layer = layer
+    return texture
+  end
   widget.CreateFontString = function(self) return NewWidget(self) end
   return widget
 end
@@ -301,7 +305,8 @@ local button = container.button
 T.expect(button.iconWidget and button.cooldownWidget, "icon and cooldown handed to Blizzard")
 T.expect(button.mouse == false, "the button never eats clicks (probe N0)")
 T.expect(container.level == 9 and button.level == 10, "the button lands on the region's own level")
-T.expect(button.cooldownWidget.level == 11, "the swipe sits a level above the button, over the icon")
+T.expect(button.iconWidget.layer == "BACKGROUND" and button.cooldownWidget.level == 10,
+  "the icon draws on BACKGROUND and the swipe on the button's level, over it like the aura's own icon")
 T.expect(container.shown and region.eaNativeOn and not region.icon.visible, "loaded: Blizzard draws, Everything Auras' icon steps aside")
 T.expect(region.modified == "Seal", "the region is modified as usual first")
 region:UpdateTime()
@@ -949,6 +954,28 @@ tipAura.parent = "TipGroup"
 modify(nil, tipRegion, tipAura)
 T.expect(Last(tipRegion.tooltipFrame, "EnableMouseMotion")[1] == true,
   "moved into a group Blizzard cannot lay out, its own Tooltip on Mouseover stays on")
+
+local SECRET = {}
+private.frame_strata_types = { "Inherited", "BACKGROUND", "LOW", "MEDIUM", "HIGH" }
+env.issecretvalue = function(value) return value == SECRET end
+local strataAura = NewAura("StrataAura", { type = "aura2", unit = "player", debuffType = "HELPFUL",
+  useExactSpellId = true, auraspellids = { "20154" } }, { frameStrata = 5 })
+private.loaded.StrataAura = true
+local strataRegion = NewRegion("StrataAura")
+strataRegion.GetFrameStrata = function() return SECRET end
+modify(nil, strataRegion, strataAura)
+local strataContainer = world.created[#world.created]
+T.expect(strataRegion.eaNativeOn and Last(strataContainer, "SetFrameStrata")[1] == "HIGH",
+  "a secret strata falls back to the aura's own setting and Blizzard keeps drawing")
+strataAura.frameStrata = 1
+strataRegion.GetParent = function() return { GetFrameStrata = function() return "LOW" end } end
+modify(nil, strataRegion, strataAura)
+T.expect(Last(strataContainer, "SetFrameStrata")[1] == "LOW", "an inherited strata reads the parent's")
+strataRegion.GetParent = function() return { GetFrameStrata = function() return SECRET end } end
+modify(nil, strataRegion, strataAura)
+T.expect(Last(strataContainer, "SetFrameStrata")[1] == "MEDIUM", "with the parent secret too it is MEDIUM")
+env.issecretvalue = function() return false end
+private.callbacks:Fire("Delete", "StrataAura")
 
 T.expect(#errors == 0, "no errors at all" .. (errors[1] and (": " .. tostring(errors[1])) or ""))
 T.finish()
