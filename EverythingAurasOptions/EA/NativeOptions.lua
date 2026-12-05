@@ -100,7 +100,7 @@ tinsert(OptionsPrivate.registerRegions, function()
             return "|cff808080" .. switch.label .. " " .. L["(not available)"] .. "|r"
           end,
           desc = function()
-            local text = switch.text .. "\n\n" .. L["On Show and On Hide sound files play through Blizzard, so they play in combat too, except on an aura that names no spell or shows always. Blizzard stops a sound after 5 seconds, and with Own Only set the aura keeps its own sounds."]
+            local text = switch.text .. "\n\n" .. L["On Show and On Hide sound files play through Blizzard, so they play in combat too, except on an aura that names no spell, shows always or watches nameplates. Blizzard stops a sound after 5 seconds, and with Own Only set the aura keeps its own sounds."]
             -- A Text region has no sub-texts, glows or borders (SubText.lua, Border.lua and Glow.lua supports).
             if regionType ~= "text" then
               text = text .. "\n\n" .. L["A text that shows only %s becomes Blizzard's stack count."]
@@ -108,7 +108,14 @@ tinsert(OptionsPrivate.registerRegions, function()
             end
             text = text .. "\n\n" .. switch.fallback .. "\n\n" .. L["It is on by default wherever it works."]
             local trigger = type(data.triggers) == "table" and data.triggers[1] and data.triggers[1].trigger
-            if type(trigger) == "table" and not trigger.showClones and Listed(trigger) ~= 1 then
+            local plates = type(trigger) == "table" and trigger.unit == "nameplate"
+            if plates then
+              text = text .. "\n\n" .. L["On nameplates Blizzard draws a named debuff only on units you can attack and a named buff only on friendly units and players, and Everything Auras draws the rest as usual."]
+            end
+            local parent = data.parent and EverythingAuras.GetData(data.parent)
+            -- On nameplates an aura on its own, or combined per unit, shows one display per nameplate.
+            local single = plates and (trigger.combinePerUnit or not (type(parent) == "table" and parent.regionType == "dynamicgroup"))
+            if type(trigger) == "table" and (not trigger.showClones or single) and Listed(trigger) ~= 1 then
               text = text .. "\n\n" .. L["Blizzard shows the aura that ends soonest, and an aura that never ends last."]
             end
             if type(trigger) == "table" and trigger.matchesShowOn == "showAlways" and regionType == "icon" then

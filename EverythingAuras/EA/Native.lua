@@ -121,6 +121,9 @@ local function UnitOf(trigger)
     end
     return nil
   end
+  if unit == "nameplate" then
+    return unit
+  end
   return UNITS[unit] and unit or nil
 end
 
@@ -321,10 +324,27 @@ local function Check(data, inGroup)
   end
   local unit = UnitOf(trigger)
   if not unit then
-    return false, L["Works on Player, Target, Focus, Pet, or a Specific Unit from party1 to party4 or raid1 to raid40."]
+    return false, L["Works on Player, Target, Focus, Pet, Nameplate, or a Specific Unit from party1 to party4 or raid1 to raid40."]
   end
   if unit ~= "player" and trigger.unitExists then
     return false, L["Blizzard draws nothing while the unit is not there, so Show If Unit Does Not Exist must be off."]
+  end
+  -- Each nameplate's aura sits where Blizzard's layout puts it, the same as a dynamic group's member.
+  local plates = unit == "nameplate"
+  local member = inGroup or plates
+  if plates then
+    if not trigger.showClones then
+      return false, L["On nameplates Blizzard draws each nameplate's auras on that nameplate, so Auto-Clone must be on."]
+    end
+    if not inGroup and data.anchorFrameType ~= "NAMEPLATE" then
+      return false, L["On nameplates the aura must be anchored to Nameplates, or sit in a dynamic group with Group by Frame set to Nameplates."]
+    end
+    if trigger.combinePerUnit and (trigger.perUnitMode or "affected") ~= "affected" then
+      return false, L["Blizzard draws only the nameplates that have the aura, so Show Matches for must be Affected."]
+    end
+    if trigger.useNpcId or trigger.useGroup_count or trigger.useMatch_count or trigger.useMatchPerUnit_count then
+      return false, L["On nameplates Blizzard cannot apply NPC ID, Unit Count, Match Count or Match Count per Unit."]
+    end
   end
   local debuffType = trigger.debuffType or "HELPFUL"
   if debuffType ~= "HELPFUL" and debuffType ~= "HARMFUL" then
@@ -332,7 +352,7 @@ local function Check(data, inGroup)
   end
   local any = AnyAura(trigger)
   -- Blizzard matches a debuff's spell ID only on a unit you cannot assist (AuraContainerUtil.lua:78-80).
-  local restricted = debuffType == "HARMFUL" and unit ~= "target" and unit ~= "focus"
+  local restricted = debuffType == "HARMFUL" and unit ~= "target" and unit ~= "focus" and not plates
   if restricted and not any then
     if unit == "player" then
       return false, L["Blizzard draws debuffs on you only for an aura that names none: untick Name(s) and Exact Spell ID(s), and narrow it with the trigger's filters."]
@@ -345,6 +365,8 @@ local function Check(data, inGroup)
   elseif showOn == "showAlways" then
     if inGroup then
       return false, L["In a dynamic group Blizzard draws only auras set to show while found."]
+    elseif plates then
+      return false, L["On nameplates Blizzard draws only auras set to show while found."]
     end
     if data.regionType ~= "icon" then
       return false, L["Blizzard draws Show On Always only on icons for now."]
@@ -366,7 +388,7 @@ local function Check(data, inGroup)
       return false, L["Blizzard cannot ignore spell IDs on debuffs on you, your pet or your group."]
     end
   end
-  if not trigger.showClones and (trigger.combineMode or "showLowest") ~= "showLowest" then
+  if (not trigger.showClones or plates and trigger.combinePerUnit) and (trigger.combineMode or "showLowest") ~= "showLowest" then
     return false, L["Blizzard shows the aura that ends soonest, so Preferred Match must be Least remaining time."]
   end
   -- Blizzard shows only the aura's own icon and time, and Everything Auras hides its own while Blizzard draws.
@@ -388,7 +410,7 @@ local function Check(data, inGroup)
       end
     end
   end
-  for _, condition in ipairs(inGroup and type(data.conditions) == "table" and data.conditions or {}) do
+  for _, condition in ipairs(member and type(data.conditions) == "table" and data.conditions or {}) do
     for _, change in ipairs(type(condition) == "table" and type(condition.changes) == "table" and condition.changes or {}) do
       if type(change) == "table" and (change.property == "width" or change.property == "height") then
         return false, L["Blizzard lays out a group by one fixed size, so a condition may not change an aura's width or height."]
@@ -408,6 +430,8 @@ local function Check(data, inGroup)
     end
     if inGroup then
       return false, L["Blizzard lays out a group by one fixed size, so a group with a Text aura stays as it is."]
+    elseif plates then
+      return false, L["Blizzard lays out nameplate auras by one fixed size, so a Text aura on nameplates stays as it is."]
     end
   elseif data.regionType == "progresstexture" then
     if not ORIENTATIONS[data.orientation or "VERTICAL"] or data.slanted or data.compress or data.smoothProgress
@@ -419,10 +443,13 @@ local function Check(data, inGroup)
       return false, L["Blizzard draws a round Progress Texture only with equal Crop X and Crop Y."]
     end
   end
-  if trigger.showClones and not inGroup then
+  if trigger.showClones and not member then
     return false, L["Auto-Clone works only inside a dynamic group, where Blizzard lists every match."]
   end
-  if inGroup and not OnlyBlizzardParts(data) then
+  if member and not OnlyBlizzardParts(data) then
+    if plates and not inGroup then
+      return false, L["On nameplates Blizzard places each aura itself, so the aura may show only what Blizzard draws: a text that shows only %s or %p (or %n on anything but an icon), a glow that is always on, and a Square Full White border, plain or colored by Debuff Type."]
+    end
     return false, L["In a dynamic group Blizzard places each aura itself, so the aura may show only what Blizzard draws: a text that shows only %s or %p (or %n on anything but an icon), a glow that is always on, and a Square Full White border, plain or colored by Debuff Type."]
   end
   local matchCheck = MatchCheck(trigger)
@@ -459,7 +486,11 @@ local function GroupQualifies(group)
   if grow ~= "GRID" and (tonumber(group.stagger) or 0) ~= 0 then
     return false, L["Blizzard cannot stagger a group's auras."]
   end
-  if not GROUP_ANCHORS[group.anchorFrameType or "SCREEN"] or group.useAnchorPerUnit then
+  local perUnit = group.useAnchorPerUnit
+  if perUnit and (group.anchorPerUnit or "NAMEPLATE") ~= "NAMEPLATE" then
+    return false, L["Blizzard lays out a group by frame only on nameplates."]
+  end
+  if not perUnit and not GROUP_ANCHORS[group.anchorFrameType or "SCREEN"] then
     return false, L["The group must be anchored to the screen or a frame, not to nameplates, unit frames, the Personal Resource Display, the mouse or a custom anchor."]
   end
   if group.border then
@@ -492,6 +523,12 @@ local function GroupQualifies(group)
     end
     if UnitOf(child.triggers[1].trigger) ~= UnitOf(first.triggers[1].trigger) then
       return false, L["Every aura in the group must watch the same unit."]
+    end
+    local plates = UnitOf(child.triggers[1].trigger) == "nameplate"
+    if perUnit and not plates then
+      return false, L["A group by Nameplates needs every aura to watch Nameplate."]
+    elseif plates and not perUnit then
+      return false, L["Nameplate auras need the group's Group by Frame set to Nameplates."]
     end
     clones = clones or child.triggers[1].trigger.showClones
   end
@@ -1902,7 +1939,8 @@ end
 
 function Style(record, data, region, skipLooks)
   local button, icon, kind = record.button, record.icon, record.kind
-  local level = record.member and record.member.group.container:GetFrameLevel() + 1 or region:GetFrameLevel()
+  local level = record.member and (record.container or record.member.group.container):GetFrameLevel() + 1
+    or region:GetFrameLevel()
   button:SetFrameLevel(level)
   if record.member then
     button:SetSize(tonumber(data.width) or 32, tonumber(data.height) or 32)
@@ -2059,8 +2097,7 @@ local function KeepCooldownHidden(region)
 end
 
 -- Blizzard matches spell IDs only for buffs on friends and debuffs on enemies (AuraContainerUtil.lua:52-87).
-local function Drawable(record)
-  local unit = record.unit
+local function DrawableOn(record, unit)
   if unit == "player" or not UnitExists(unit) then
     return true
   end
@@ -2077,6 +2114,10 @@ local function Drawable(record)
     return issecretvalue(controlled) or controlled or canAssist
   end
   return not canAssist
+end
+
+local function Drawable(record)
+  return DrawableOn(record, record.unit)
 end
 
 -- Showing every part would draw the straight and the round fill together, so only its orientation's set comes back.
@@ -2317,6 +2358,8 @@ local failed = {}
 -- The options store a name's ranks after this runs, so an aura with no spell IDs yet is tried again on refresh.
 local pending = {}
 local SafeConfigureGroup, DetachMember
+local plateSets, plateEntries = {}, {}
+local ConfigurePlates, ReleasePlates, DetachPlateEntry
 
 local function GroupParent(data)
   local parent = data and data.parent and EverythingAuras.GetData(data.parent)
@@ -2356,11 +2399,26 @@ local function Configure(data, region)
   local groupData = GroupParent(data)
   if groupData then
     Release(uid, data)
+    if plateSets[uid] then
+      ReleasePlates(uid, true)
+    end
     SafeConfigureGroup(groupData)
     return
   end
   if members[uid] then
     DetachMember(members[uid])
+  end
+  local entry = plateEntries[uid]
+  if entry and entry.set.uid ~= uid then
+    DetachPlateEntry(entry)
+  end
+  local first = type(data.triggers) == "table" and data.triggers[1] and data.triggers[1].trigger
+  if region and type(first) == "table" and first.type == "aura2" and first.unit == "nameplate" then
+    Release(uid, data)
+    ConfigurePlates(uid, data, region, { data }, false)
+    return
+  elseif plateSets[uid] then
+    ReleasePlates(uid, true)
   end
   local wanted = region and Private.EANativeWanted(data)
   if region then
@@ -2489,6 +2547,7 @@ local function SafeConfigure(data, region)
     if record then
       pcall(SetActive, record, data, false)
     end
+    pcall(ReleasePlates, data.uid)
     geterrorhandler()(err)
   end
 end
@@ -2681,6 +2740,21 @@ end
 local function ConfigureGroup(groupData)
   local uid = groupData.uid
   local groupRegion = EverythingAuras.GetRegion(groupData.id)
+  if groupData.useAnchorPerUnit then
+    ReleaseGroup(uid, true)
+    pendingGroups[uid] = nil
+    local children = {}
+    for _, id in ipairs(type(groupData.controlledChildren) == "table" and groupData.controlledChildren or {}) do
+      local child = EverythingAuras.GetData(id)
+      if type(child) == "table" then
+        children[#children + 1] = child
+      end
+    end
+    ConfigurePlates(uid, groupData, groupRegion, children, true)
+    return
+  elseif plateSets[uid] then
+    ReleasePlates(uid, true)
+  end
   local ok = groupRegion and not failedGroups[uid] and GroupQualifies(groupData) or false
   local children = {}
   for _, id in ipairs(type(groupData.controlledChildren) == "table" and groupData.controlledChildren or {}) do
@@ -2861,6 +2935,7 @@ function SafeConfigureGroup(groupData)
   if not ok then
     failedGroups[groupData.uid] = true
     pcall(ReleaseGroup, groupData.uid)
+    pcall(ReleasePlates, groupData.uid)
     geterrorhandler()(err)
   end
 end
@@ -2875,6 +2950,361 @@ local function HasNativeChild(groupData)
   return false
 end
 
+-- Nameplates: a container watches one unit, so every nameplate gets its own, built when the nameplate shows (probe 080).
+local plateSpare = {}
+local PLATE_TOKENS = 40
+
+-- Some nameplate addons move Blizzard's health bar onto a hidden frame and draw their own, which LibGetFrame cannot find.
+local function PlateFrame(token)
+  local frame = EverythingAuras.GetUnitNameplate(token)
+  local plate = C_NamePlate.GetNamePlateForUnit(token)
+  if frame and plate and frame ~= plate then
+    local ok, plateShown, frameShown = pcall(function() return plate:IsVisible(), frame:IsVisible() end)
+    if ok and not issecretvalue(plateShown) and not issecretvalue(frameShown) and plateShown and not frameShown then
+      return plate
+    end
+  end
+  return frame
+end
+
+-- The trigger's own unit filters, read as the nameplate shows, and a reading that is secret leaves the choice to Blizzard.
+local function PlatePasses(entry, token)
+  if entry.ignoreSelf then
+    local isSelf = UnitIsUnit("player", token)
+    if not issecretvalue(isSelf) and isSelf then
+      return false
+    end
+  end
+  if entry.hostility then
+    -- The same split as the trigger's hostility filter (GenericTrigger.lua GetPlayerReaction).
+    local reaction = UnitReaction("player", token)
+    if issecretvalue(reaction) then
+      return true
+    end
+    if not reaction or (reaction < 5 and "hostile" or "friendly") ~= entry.hostility then
+      return false
+    end
+  end
+  return true
+end
+
+local function PlateClone(entry, region)
+  local unit = region.state and region.state.unit
+  local drawn = unit and entry.drawnUnits[unit] or false
+  if entry.variant == "icon" then
+    KeepCooldownHidden(region)
+  end
+  if (region.eaNativeOn or false) ~= drawn then
+    HideClone(region, drawn, entry.variant, entry.data)
+  end
+end
+
+local function SyncPlateClones(entry, token)
+  for _, clone in pairs(entry.data and Private.clones[entry.data.id] or {}) do
+    if not token or clone.state and clone.state.unit == token then
+      PlateClone(entry, clone)
+    end
+  end
+end
+
+local function TakeBox(token)
+  local pool = plateSpare[token]
+  if pool and #pool > 0 then
+    return table.remove(pool)
+  end
+  local ok, container = pcall(CreateFrame, "AuraContainer", nil, UIParent, "CustomAuraContainerTemplate")
+  if not ok or not container then
+    return nil
+  end
+  container:Hide()
+  pcall(container.SetEditModePreviewEnabled, container, false)
+  container:SetUnit(token)
+  return { token = token, container = container, keys = {}, settings = {} }
+end
+
+local function ApplyBox(set, box)
+  local container, layout = box.container, set.layout
+  container:SetFlowLayoutAxis(layout.axis)
+  container:SetFlowLayoutGrowthDirection(layout.horizontal, layout.vertical)
+  container:SetFlowLayoutAnchorPoint(layout.corner)
+  container:SetFlowLayoutMaximumLineSize(layout.maximum)
+  container:SetFrameStrata(layout.strata)
+  container:SetFrameLevel(layout.level)
+  container:SetScale(layout.scale)
+  container:SetAlpha(layout.alpha)
+  for _, entry in ipairs(set.order) do
+    local key = entry.key
+    local settings = table.concat({ entry.filter, entry.filtersKey, tostring(entry.count), entry.layoutKey }, "|")
+    if not container:HasAuraGroup(key) then
+      box.keys[key] = true
+      local childUid, variant = entry.uid, entry.variant
+      container:AddAuraGroup(key, entry.filter, {
+        candidateFilters = entry.filters,
+        sortMethod = SORT_TIME_LEFT,
+        maxFrameCount = entry.count,
+        layout = entry.layout,
+        initializeFrame = function(button)
+          local current = plateEntries[childUid] or entry
+          local part = { member = current, variant = variant, hidden = current.hidden, data = current.data,
+            container = container }
+          table.insert(current.parts, part)
+          BuildButton(part, button)
+        end,
+      })
+    elseif box.settings[key] ~= settings then
+      container:SetAuraGroupFilterString(key, entry.filter)
+      container:SetAuraGroupCandidateFilters(key, entry.filters)
+      container:SetAuraGroupMaxFrameCount(key, entry.count)
+      container:SetAuraGroupLayout(key, entry.layout)
+    end
+    box.settings[key] = settings
+  end
+end
+
+-- A nameplate token moves to another unit as nameplates come and go, so its container reads the unit again then (probe 080).
+local function SyncPlate(set, token, gone, refresh)
+  local frame = not gone and UnitExists(token) and PlateFrame(token) or nil
+  local enabled, any = {}, false
+  for _, entry in ipairs(set.order) do
+    local on = set.active and frame ~= nil and Private.loaded[entry.data.id] == true and PlatePasses(entry, token)
+      and DrawableOn(entry, token) or false
+    enabled[entry] = on
+    any = any or on
+  end
+  local box = set.boxes[token]
+  if any and not box then
+    box = TakeBox(token)
+    if box then
+      set.boxes[token] = box
+      ApplyBox(set, box)
+    end
+  end
+  if box then
+    local container = box.container
+    for _, entry in ipairs(set.order) do
+      if container:HasAuraGroup(entry.key) then
+        container:SetAuraGroupEnabled(entry.key, enabled[entry])
+      end
+    end
+    if any then
+      local layout = set.layout
+      if refresh or not container:IsShown() or box.anchor ~= frame then
+        container:ClearAllPoints()
+        container:SetPoint(layout.point, frame, layout.anchorPoint, layout.x, layout.y)
+        box.anchor = frame
+        container:Show()
+        container:UpdateAllAuras()
+      end
+    else
+      container:Hide()
+    end
+  end
+  for _, entry in ipairs(set.order) do
+    local on = box ~= nil and enabled[entry] or false
+    if (entry.drawnUnits[token] or false) ~= on then
+      entry.drawnUnits[token] = on or nil
+      SyncPlateClones(entry, token)
+    end
+  end
+end
+
+local function SyncAllPlates(set)
+  local seen = {}
+  for token in pairs(set.boxes) do
+    seen[token] = true
+    SyncPlate(set, token, false, true)
+  end
+  for index = 1, PLATE_TOKENS do
+    local token = "nameplate" .. index
+    if not seen[token] and UnitExists(token) then
+      SyncPlate(set, token, false, true)
+    end
+  end
+  if set.active and not Secret() then
+    for _, entry in ipairs(set.order) do
+      for _, part in ipairs(entry.parts) do
+        if part.styled == false and part.button then
+          Style(part, entry.data, entry.region)
+        end
+      end
+    end
+  end
+end
+
+function DetachPlateEntry(entry)
+  local set = entry.set
+  for _, box in pairs(set and set.boxes or {}) do
+    if entry.key and box.container:HasAuraGroup(entry.key) then
+      pcall(box.container.SetAuraGroupEnabled, box.container, entry.key, false)
+    end
+  end
+  wipe(entry.drawnUnits)
+  SyncPlateClones(entry)
+  if entry.region and entry.region.eaNativeRecord == entry then
+    entry.region.eaNativeRecord = nil
+  end
+  wipe(entry.dimmed)
+  if plateEntries[entry.uid] == entry then
+    plateEntries[entry.uid] = nil
+  end
+end
+
+function ReleasePlates(uid, forget)
+  local set = plateSets[uid]
+  if not set then
+    return
+  end
+  for _, entry in ipairs(set.order) do
+    DetachPlateEntry(entry)
+  end
+  set.order, set.active = {}, false
+  for token, box in pairs(set.boxes) do
+    box.container:Hide()
+    if forget then
+      for key in pairs(box.keys) do
+        pcall(box.container.SetAuraGroupEnabled, box.container, key, false)
+      end
+      plateSpare[token] = plateSpare[token] or {}
+      table.insert(plateSpare[token], box)
+    end
+  end
+  if forget then
+    plateSets[uid] = nil
+  end
+end
+
+function ConfigurePlates(uid, setData, setRegion, children, isGroup)
+  local ok
+  if isGroup then
+    ok = setRegion and not failedGroups[uid] and GroupQualifies(setData) or false
+  else
+    ok = setRegion and not failed[uid] and Private.EANativeWanted(setData) or false
+  end
+  local ready = ok and #children > 0
+  for _, child in ipairs(children) do
+    local region = isGroup and EverythingAuras.GetRegion(child.id) or setRegion
+    local trigger = child.triggers[1].trigger
+    if ready and (not region or not AnyAura(trigger) and (not next(SpellIds(child)) or not KnownIds(child))) then
+      ready = false
+    end
+    if region then
+      region.eaNativeWanted = ok or nil
+    end
+  end
+  if isGroup then
+    pendingGroups[uid] = ok and not ready or nil
+  else
+    pending[uid] = ok and not ready or nil
+  end
+  if not ready then
+    ReleasePlates(uid)
+    return
+  end
+  local set = plateSets[uid]
+  if not set then
+    set = { uid = uid, boxes = {}, partsByKey = {}, order = {} }
+    plateSets[uid] = set
+  end
+  set.data, set.region, set.isGroup = setData, setRegion, isGroup
+
+  local layout, spacing, lineSpacing = {}, 0, 0
+  local first = children[1]
+  local width, height = tonumber(first.width) or 32, tonumber(first.height) or 32
+  if isGroup then
+    layout.axis, layout.horizontal, layout.vertical, layout.corner = Flow(setData)
+    spacing, lineSpacing = Spacing(setData)
+    if (setData.grow or "DOWN") == "GRID" then
+      local perLine = math.max(1, tonumber(setData.gridWidth) or 5)
+      local size = layout.axis == AnchorUtil.FlowLayoutAxis.Horizontal and width or height
+      layout.maximum = perLine * size + (perLine - 1) * spacing + 0.5
+    end
+    -- The group places each nameplate's auras from its own point at the nameplate (DynamicGroup.lua DoPositionChildrenPerFrame).
+    layout.point, layout.anchorPoint = setData.selfPoint or "TOP", setData.anchorPoint or "CENTER"
+  else
+    layout.axis, layout.horizontal, layout.vertical, layout.corner = Flow({ grow = "RIGHT" })
+    layout.point, layout.anchorPoint = setData.selfPoint or "CENTER", setData.anchorPoint or "CENTER"
+  end
+  layout.x, layout.y = tonumber(setData.xOffset) or 0, tonumber(setData.yOffset) or 0
+  layout.strata = StrataOf(setRegion, setData)
+  layout.level = setRegion:GetFrameLevel() + (isGroup and 1 or 0)
+  layout.scale = setRegion:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  layout.alpha = setData.alpha or 1
+  set.layout = layout
+
+  local order, used, usedKeys = {}, {}, {}
+  local paused = EverythingAuras.IsPaused()
+  for index, child in ipairs(children) do
+    local entry = plateEntries[child.uid]
+    if entry and entry.set ~= set then
+      DetachPlateEntry(entry)
+      entry = nil
+    end
+    if not entry then
+      entry = { uid = child.uid, set = set, hidden = {}, dimmed = {}, sounds = {}, soundHandles = {}, drawnUnits = {} }
+      plateEntries[child.uid] = entry
+    end
+    local variant = Variant(child)
+    local key = child.uid .. ":" .. variant
+    entry.key, entry.variant, entry.data = key, variant, child
+    set.partsByKey[key] = set.partsByKey[key] or {}
+    entry.parts = set.partsByKey[key]
+    for _, part in ipairs(entry.parts) do
+      part.member, part.hidden, part.data = entry, entry.hidden, child
+    end
+    local region = isGroup and EverythingAuras.GetRegion(child.id) or setRegion
+    if entry.region ~= region and entry.region and entry.region.eaNativeRecord == entry then
+      entry.region.eaNativeRecord = nil
+    end
+    entry.region = region
+    region.eaNativeRecord = entry
+    Mirror(region)
+    local trigger = child.triggers[1].trigger
+    local ids = SpellIds(child)
+    entry.unit, entry.filter, entry.filters = "nameplate", Filter(trigger), CandidateFilters(trigger, ids)
+    entry.filtersKey, entry.ids, entry.idsKey = FiltersKey(entry.filters), ids, Key(ids)
+    entry.anyMode, entry.excludes = AnyAura(trigger), entry.filters.excludeSpellIDs ~= nil
+    -- On its own, or combined per unit, an aura shows one display per nameplate, the one ending soonest.
+    entry.count = isGroup and not trigger.combinePerUnit and (tonumber(setData.useLimit and setData.limit) or math.huge) or 1
+    entry.layout = { layoutIndex = index, elementSpacing = spacing, lineSpacing = lineSpacing, elementWidth = width,
+      elementHeight = height }
+    entry.layoutKey = table.concat({ index, spacing, lineSpacing, width, height }, ",")
+    entry.hostility = trigger.useHostility and trigger.hostility or nil
+    entry.ignoreSelf = trigger.ignoreSelf and true or nil
+    if Secret() then
+      for _, part in ipairs(entry.parts) do
+        part.styled = false
+      end
+    else
+      for _, part in ipairs(entry.parts) do
+        if part.button then
+          Style(part, child, region, paused)
+        end
+      end
+    end
+    if Secret() or paused then
+      DimMatching(entry, entry.parts[1] and entry.parts[1].kits, child, region)
+    end
+    order[#order + 1] = entry
+    used[child.uid], usedKeys[key] = true, true
+  end
+  for _, entry in ipairs(set.order) do
+    if not used[entry.uid] then
+      DetachPlateEntry(entry)
+    end
+  end
+  set.order = order
+  for _, box in pairs(set.boxes) do
+    ApplyBox(set, box)
+    for key in pairs(box.keys) do
+      if not usedKeys[key] then
+        box.container:SetAuraGroupEnabled(key, false)
+      end
+    end
+  end
+  set.active = not paused
+  SyncAllPlates(set)
+end
+
 local function RefreshAll(force)
   for uid, record in pairs(records) do
     local id = Private.UIDtoID(uid)
@@ -2884,6 +3314,21 @@ local function RefreshAll(force)
       if force and record.soundRetry then
         UpdateSounds(record, data, true)
       end
+    end
+  end
+  local plateUids = {}
+  for uid, set in pairs(plateSets) do
+    if not set.isGroup then
+      plateUids[#plateUids + 1] = uid
+    end
+  end
+  for _, uid in ipairs(plateUids) do
+    local id = Private.UIDtoID(uid)
+    local data = id and EverythingAuras.GetData(id)
+    if data then
+      SafeConfigure(data, EverythingAuras.GetRegion(id))
+    else
+      ReleasePlates(uid, true)
     end
   end
   local waiting = {}
@@ -2908,6 +3353,11 @@ local function RefreshAll(force)
       groupUids[#groupUids + 1] = uid
     end
   end
+  for uid, set in pairs(plateSets) do
+    if set.isGroup and not groups[uid] and not pendingGroups[uid] then
+      groupUids[#groupUids + 1] = uid
+    end
+  end
   for _, uid in ipairs(groupUids) do
     local id = Private.UIDtoID(uid)
     local data = id and EverythingAuras.GetData(id)
@@ -2921,6 +3371,7 @@ local function RefreshAll(force)
       end
     else
       ReleaseGroup(uid, true)
+      ReleasePlates(uid, true)
       pendingGroups[uid] = nil
     end
   end
@@ -2979,7 +3430,12 @@ end
 
 local RunConditions = Private.RunConditions
 function Private.RunConditions(region, uid, hideRegion)
-  if region.eaNativeWanted and not Secret() then
+  local entry = plateEntries[uid]
+  local clone = region.cloneId ~= nil and region.cloneId ~= ""
+  if entry and clone then
+    PlateClone(entry, region)
+  end
+  if (region.eaNativeWanted or entry and clone) and not Secret() then
     -- An ID read out of combat is the aura's own, so it is kept with the aura for every later fight.
     local state = region.states and region.states[1]
     local spellId = state and state.show and not state.eaUnsure and state.spellId
@@ -2991,7 +3447,7 @@ function Private.RunConditions(region, uid, hideRegion)
         data.eaNativeIds = data.eaNativeIds or {}
         table.insert(data.eaNativeIds, spellId)
         table.sort(data.eaNativeIds)
-        SafeConfigure(data, region)
+        SafeConfigure(data, EverythingAuras.GetRegion(data.id) or region)
       end
     end
   end
@@ -3016,7 +3472,7 @@ if dynamicGroup then
   local modifyGroup = dynamicGroup.modify
   dynamicGroup.modify = function(parent, region, data)
     modifyGroup(parent, region, data)
-    if groups[data.uid] or pendingGroups[data.uid] or HasNativeChild(data) then
+    if groups[data.uid] or pendingGroups[data.uid] or plateSets[data.uid] or HasNativeChild(data) then
       SafeConfigureGroup(data)
     end
   end
@@ -3025,6 +3481,19 @@ end
 Private.callbacks:RegisterCallback("Add", function(_, uid, id, data)
   if groups[uid] and data.regionType ~= "dynamicgroup" then
     ReleaseGroup(uid, true)
+  end
+  local set = plateSets[uid]
+  if set and (set.isGroup and data.regionType ~= "dynamicgroup" or not set.isGroup and not REGION_KINDS[data.regionType]) then
+    ReleasePlates(uid, true)
+  end
+  local entry = plateEntries[uid]
+  if entry and entry.set.isGroup then
+    local groupData = GroupParent(data)
+    if groupData then
+      SafeConfigureGroup(groupData)
+    else
+      DetachPlateEntry(entry)
+    end
   end
   local member = members[uid]
   if member then
@@ -3073,6 +3542,10 @@ local function Reevaluate(match)
 end
 Private.callbacks:RegisterCallback("Delete", function(_, uid)
   Release(uid)
+  ReleasePlates(uid, true)
+  if plateEntries[uid] then
+    DetachPlateEntry(plateEntries[uid])
+  end
   if members[uid] then
     DetachMember(members[uid])
   end
@@ -3126,5 +3599,38 @@ events:SetScript("OnEvent", function(_, event, eventUnit)
     Reevaluate(function(recordUnit) return recordUnit == eventUnit end)
   elseif not Secret() then
     RefreshAll(true)
+  end
+end)
+
+local plateEvents = CreateFrame("Frame")
+Private.frames["Everything Auras Native Nameplates"] = plateEvents
+plateEvents:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+plateEvents:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+plateEvents:RegisterEvent("UNIT_FACTION")
+plateEvents:RegisterEvent("UNIT_FLAGS")
+plateEvents:SetScript("OnEvent", function(_, event, token)
+  if not next(plateSets) or type(token) ~= "string" or not token:find("^nameplate%d") then
+    return
+  end
+  for _, set in pairs(plateSets) do
+    if #set.order > 0 then
+      local ok, err = pcall(SyncPlate, set, token, event == "NAME_PLATE_UNIT_REMOVED", event == "NAME_PLATE_UNIT_ADDED")
+      if not ok then
+        geterrorhandler()(err)
+      end
+    end
+  end
+  if event == "NAME_PLATE_UNIT_ADDED" then
+    -- A nameplate addon may hide Blizzard's bar after this event reached us, so the anchor is looked up again.
+    C_Timer.After(0, function()
+      for _, set in pairs(plateSets) do
+        if set.boxes[token] then
+          local ok, err = pcall(SyncPlate, set, token, false, false)
+          if not ok then
+            geterrorhandler()(err)
+          end
+        end
+      end
+    end)
   end
 end)

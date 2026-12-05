@@ -94,7 +94,7 @@ data.triggers[1].trigger.useTotal = true
 T.expect(option.desc():find("missing look", 1, true) and option.desc():find("lasts until canceled", 1, true),
   "Show On Always and a Total Time limit each add their note (0.7.0)")
 data.triggers[1].trigger.matchesShowOn, data.triggers[1].trigger.useTotal = nil, nil
-T.expect(option.desc():find("except on an aura that names no spell or shows always", 1, true),
+T.expect(option.desc():find("except on an aura that names no spell, shows always or watches nameplates", 1, true),
   "the sound sentence names the auras whose sounds stay their own (0.7.0 scan)")
 T.expect(option.desc():find("a named buff only on friendly units", 1, true), "the reaction rule is for named auras")
 T.expect(not option.desc():find("never ends last", 1, true), "one named aura gets no note about which aura shows")
