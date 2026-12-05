@@ -98,6 +98,10 @@ T.expect(option.desc():find("except on an aura that names no spell, shows always
   "the sound sentence names the auras whose sounds stay their own (0.7.0 scan)")
 T.expect(option.desc():find("a named buff only on friendly units", 1, true), "the reaction rule is for named auras")
 T.expect(not option.desc():find("never ends last", 1, true), "one named aura gets no note about which aura shows")
+T.expect(not option.desc():find("nameplate addon", 1, true), "no nameplate note off nameplates")
+data.triggers[1].trigger.unit = "nameplate"
+T.expect(option.desc():find("X Offset and Y Offset move them", 1, true), "on nameplates the tooltip says how to move icons")
+data.triggers[1].trigger.unit = "player"
 data.triggers[1].trigger.useName = nil
 T.expect(option.desc():find("never ends last", 1, true), "an aura that names none says which one Blizzard shows")
 data.triggers[1].trigger.useName = true

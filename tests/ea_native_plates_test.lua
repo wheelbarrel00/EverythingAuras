@@ -158,7 +158,8 @@ local env = setmetatable({
     GetData = function(id) return auras[id] end,
     GetRegion = function(id) return regions[id] end,
     IsPaused = function() return world.paused end,
-    GetUnitNameplate = function(unit) return world.plates[unit] end,
+    -- As AuraEnvironment.lua's wrapper does.
+    GetUnitNameplate = function(unit) return private.EAVisibleNameplate(unit, world.plates[unit]) end,
   },
   C_Secrets = { ShouldAurasBeSecret = function() return world.secret end },
   C_NamePlate = { GetNamePlateForUnit = function(unit) return world.bases[unit] end },
@@ -498,5 +499,8 @@ Fire("NAME_PLATE_UNIT_ADDED", "nameplate7")
 T.expect(Box("nameplate7") and Box("nameplate7").point[2] == bar7,
   "while the nameplate itself is not showing yet its bar stays the anchor")
 T.expect(box6.refreshes == reads + 1, "with the anchor unchanged nothing is read again")
+local wrapper = io.open(T.repoRoot .. "/EverythingAuras/AuraEnvironment.lua"):read("*a")
+T.expect(wrapper:find("Private.EAVisibleNameplate(unit, frame)", 1, true),
+  "Everything Auras' own nameplate auras find their nameplate the same way")
 T.expect(#errors == 0, "no errors reported")
 T.finish()

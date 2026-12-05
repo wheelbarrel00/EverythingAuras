@@ -2955,8 +2955,7 @@ local plateSpare = {}
 local PLATE_TOKENS = 40
 
 -- Some nameplate addons move Blizzard's health bar onto a hidden frame and draw their own, which LibGetFrame cannot find.
-local function PlateFrame(token)
-  local frame = EverythingAuras.GetUnitNameplate(token)
+function Private.EAVisibleNameplate(token, frame)
   local plate = C_NamePlate.GetNamePlateForUnit(token)
   if frame and plate and frame ~= plate then
     local ok, plateShown, frameShown = pcall(function() return plate:IsVisible(), frame:IsVisible() end)
@@ -3063,7 +3062,7 @@ end
 
 -- A nameplate token moves to another unit as nameplates come and go, so its container reads the unit again then (probe 080).
 local function SyncPlate(set, token, gone, refresh)
-  local frame = not gone and UnitExists(token) and PlateFrame(token) or nil
+  local frame = not gone and UnitExists(token) and EverythingAuras.GetUnitNameplate(token) or nil
   local enabled, any = {}, false
   for _, entry in ipairs(set.order) do
     local on = set.active and frame ~= nil and Private.loaded[entry.data.id] == true and PlatePasses(entry, token)

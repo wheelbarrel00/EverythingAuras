@@ -111,6 +111,7 @@ tinsert(OptionsPrivate.registerRegions, function()
             local plates = type(trigger) == "table" and trigger.unit == "nameplate"
             if plates then
               text = text .. "\n\n" .. L["On nameplates Blizzard draws a named debuff only on units you can attack and a named buff only on friendly units and players, and Everything Auras draws the rest as usual."]
+                .. "\n\n" .. L["With a nameplate addon that hides Blizzard's own nameplate, Blizzard's icons sit around the nameplate's frame instead of that addon's bar, and X Offset and Y Offset move them."]
             end
             local parent = data.parent and EverythingAuras.GetData(data.parent)
             -- On nameplates an aura on its own, or combined per unit, shows one display per nameplate.

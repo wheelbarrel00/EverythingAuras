@@ -172,7 +172,9 @@ local LGF = LibStub("LibGetFrame-1.0")
 EverythingAuras.GetUnitFrame = LGF.GetUnitFrame
 EverythingAuras.GetUnitNameplate =  function(unit)
   if Private.multiUnitUnits.nameplate[unit] then
-    return LGF.GetUnitNameplate(unit)
+    local frame = LGF.GetUnitNameplate(unit)
+    -- Everything Auras: an addon LibGetFrame cannot find may hide the frame it returns, then the nameplate itself serves.
+    return Private.EAVisibleNameplate and Private.EAVisibleNameplate(unit, frame) or frame
   end
 end
 
