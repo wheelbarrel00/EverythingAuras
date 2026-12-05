@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.8.0-beta] - 2026-12-04
+
+Everything in this version is for both Retail and WoW Forever, unless a line says otherwise.
+
+### New Features
+
+- Blizzard draws Auto-Clone auras on Nameplate, in combat too, even on a nameplate that shows up mid-fight. An aura anchored to Nameplates shows the one ending soonest on each nameplate, and a dynamic group with Group by Frame set to Nameplates lays out each nameplate's auras, listing every match (buffs on friendly nameplates not yet tested in game)
+- Hostility and Ignore Self keep a nameplate aura drawn by Blizzard, while NPC ID, the count filters and Combine Matches Per Unit with Show Matches for other than Affected leave it to Everything Auras (these filters not yet tested in game)
+
+### Improvements
+
+- With a nameplate addon that hides Blizzard's own nameplate, such as EllesmereUI Nameplates, auras anchored to nameplates show around the nameplate's frame, the ones Everything Auras draws too. X Offset and Y Offset move them, and the switch's tooltip says so
+- Updated to M33kAuras 5.20.7-rg4-m103, which keeps icon cooldowns from erroring when their visibility is secret (not yet seen in game)
+
+### Bug Fixes
+
+- On icons drawn by Blizzard, the swipe sits under the aura's glows and borders, as it does on Everything Auras' own icons
+- Blizzard-drawn auras keep their frame strata when the game makes it secret (not yet tested in game with a secret frame strata)
+- Picking several auras whose Author Options color differs no longer errors, and the color shows white
+- Author Options color descriptions read the right option
+- Pasting settings onto a group refreshes its auras' thumbnails at once
+
 ## [0.7.1-beta] - 2026-12-02
 
 Everything in this version is for both Retail and WoW Forever, unless a line says otherwise.

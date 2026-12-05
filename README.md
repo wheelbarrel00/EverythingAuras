@@ -12,7 +12,8 @@ Forever, and it is what Everything Auras is built to handle.
 
 - **Blizzard draws your auras:** on by default, Blizzard itself draws many of your Icon, Progress Bar, Texture, Text
   and Progress Texture auras mid-fight, with their timers, colors, glows and borders, lays out dynamic groups set to
-  Sort None when it can draw every aura in them, and plays most of their On Show and On Hide sounds.
+  Sort None when it can draw every aura in them, draws your debuffs on enemy nameplates, and plays most of their On
+  Show and On Hide sounds.
 - **Cooldowns keep count:** each spell's cooldown length is learned out of combat, so cooldown auras change color and
   sort by time left mid-fight.
 - **Honest in combat:** an aura the game hides stays on screen as last known, dimmed with a small corner marker, and
