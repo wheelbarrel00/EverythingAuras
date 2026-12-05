@@ -19,8 +19,8 @@ for key, value in pairs({
     = "In combat: holds what it showed when the fight started, until auras can be read again.",
   ["In combat Everything Auras keeps what it read before the fight, so a Missing reminder holds until the fight ends instead of appearing from a guess."]
     = "In combat Everything Auras keeps what it read before the fight, so a Missing reminder holds until auras can be read again instead of appearing from a guess.",
-  ["The aura's other texts, borders and glows hide while Everything Auras is unsure in combat. Its On Show and On Hide sound files play through Blizzard, so they play in combat too, except on an aura that names no spell or shows always. Blizzard stops a sound after 5 seconds, and with Own Only set the aura keeps its own sounds. ForeverAuras' Aura (Modern) icons that Blizzard can draw have it switched on, also the ones you imported before."]
-    = "The aura's other texts, borders and glows hide while Everything Auras is unsure in combat. Its On Show and On Hide sound files play through Blizzard, so they play in combat too, except on an aura that names no spell or shows always. Blizzard stops a sound after 5 seconds, and with Own Only set the aura keeps its own sounds.",
+  ["The aura's other texts, borders and glows hide while Everything Auras is unsure in combat. Its On Show and On Hide sound files play through Blizzard, so they play in combat too, except on an aura that names no spell, shows always or watches nameplates. Blizzard stops a sound after 5 seconds, and with Own Only set the aura keeps its own sounds. ForeverAuras' Aura (Modern) icons that Blizzard can draw have it switched on, also the ones you imported before."]
+    = "The aura's other texts, borders and glows hide while Everything Auras is unsure in combat. Its On Show and On Hide sound files play through Blizzard, so they play in combat too, except on an aura that names no spell, shows always or watches nameplates. Blizzard stops a sound after 5 seconds, and with Own Only set the aura keeps its own sounds.",
   ["Closed to addons on WoW Forever. Auras that need it stay off and carry a warning."]
     = "Closed to addons. Auras that need it stay off and carry a warning.",
   ["Strings from WeakAuras, M33kAuras and ForeverAuras import. ForeverAuras' Aura (Modern) triggers become standard Aura triggers matched by spell name, its Cooldown Manager triggers become standard triggers, its Modern Aura Groups become dynamic groups, its Class and Specialization settings become class restrictions, its talent spec settings use the Specialization load option, its Load Flags work, and its media paths point at the same files here. Each converted aura carries a note, and a summary after the import lists what was converted."]
@@ -49,8 +49,6 @@ for key, value in pairs({
     = "General bags hold any item, and your reagent bag counts with them, the same as on your backpack button. Specialty bags, such as a profession's bag, hold only certain items. The bank never counts.",
   ["Range Check and Spell in Range, including whether your target is in range of a spell."]
     = "Range Check and Spell in Range, including whether your target is in range of a spell. Tested at a training dummy, not yet in dungeons or raids.",
-  ["A dynamic group set to Sort None is laid out by Blizzard when it can draw every aura in it, so an aura that drops mid-fight leaves no gap. An Auto-Clone aura there lists every match, the one ending soonest first. On WoW Forever, ForeverAuras' Modern Aura Groups now import as dynamic groups."]
-    = "A dynamic group set to Sort None is laid out by Blizzard when it can draw every aura in it, so an aura that drops mid-fight leaves no gap. An Auto-Clone aura there lists every match, the one ending soonest first.",
 }) do
   L[key] = value
 end

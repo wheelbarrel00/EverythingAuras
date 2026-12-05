@@ -7,7 +7,8 @@ local SLOT = "aura"
 local UNITS = { player = true, target = true, focus = true, pet = true }
 local UNIT_EVENTS = { PLAYER_TARGET_CHANGED = "target", PLAYER_FOCUS_CHANGED = "focus" }
 local SOUND_ACTIONS = { { when = "start", trigger = "Added" }, { when = "finish", trigger = "Removed" } }
-local COOLDOWN_UPDATES = { "UpdateValue", "UpdateTime", "UpdateDuration", "PreShow" }
+-- Setting a cooldown shows it, and since M33kAuras m103 UpdateEffectiveInverse sets one without checking that it shows.
+local COOLDOWN_UPDATES = { "UpdateValue", "UpdateTime", "UpdateDuration", "PreShow", "UpdateEffectiveInverse" }
 local FLAG_FILTERS = { "useStacks", "useRem", "useNamePattern", "useIgnoreName" }
 -- Blizzard's candidate flags test the same aura fields the trigger reads (BuffTrigger2.lua UpdateMatchData).
 local TRISTATE_FILTERS = { { "use_stealable", "isStealable" }, { "use_isBossDebuff", "isBossAura" },
@@ -2952,6 +2953,8 @@ end
 
 -- Nameplates: a container watches one unit, so every nameplate gets its own, built when the nameplate shows (probe 080).
 local plateSpare = {}
+-- A container and the buttons it built outlive the set, so their parts are kept by the aura's key.
+local plateParts = {}
 local PLATE_TOKENS = 40
 
 -- Some nameplate addons move Blizzard's health bar onto a hidden frame and draw their own, which LibGetFrame cannot find.
@@ -3037,6 +3040,7 @@ local function ApplyBox(set, box)
     if not container:HasAuraGroup(key) then
       box.keys[key] = true
       local childUid, variant = entry.uid, entry.variant
+      local list = plateParts[key]
       container:AddAuraGroup(key, entry.filter, {
         candidateFilters = entry.filters,
         sortMethod = SORT_TIME_LEFT,
@@ -3046,7 +3050,7 @@ local function ApplyBox(set, box)
           local current = plateEntries[childUid] or entry
           local part = { member = current, variant = variant, hidden = current.hidden, data = current.data,
             container = container }
-          table.insert(current.parts, part)
+          table.insert(list, part)
           BuildButton(part, button)
         end,
       })
@@ -3063,12 +3067,19 @@ end
 -- A nameplate token moves to another unit as nameplates come and go, so its container reads the unit again then (probe 080).
 local function SyncPlate(set, token, gone, refresh)
   local frame = not gone and UnitExists(token) and EverythingAuras.GetUnitNameplate(token) or nil
-  local enabled, any = {}, false
+  local enabled, any, blocked = {}, false, false
   for _, entry in ipairs(set.order) do
-    local on = set.active and frame ~= nil and Private.loaded[entry.data.id] == true and PlatePasses(entry, token)
-      and DrawableOn(entry, token) or false
+    local shows = set.active and frame ~= nil and Private.loaded[entry.data.id] == true and PlatePasses(entry, token)
+    local on = shows and DrawableOn(entry, token) or false
+    -- Blizzard leaves no gap for an aura Everything Auras draws, so a group's nameplate is all Blizzard's or none.
+    if shows and not on and set.isGroup then
+      blocked = true
+    end
     enabled[entry] = on
-    any = any or on
+  end
+  for _, entry in ipairs(set.order) do
+    enabled[entry] = enabled[entry] and not blocked
+    any = any or enabled[entry]
   end
   local box = set.boxes[token]
   if any and not box then
@@ -3087,15 +3098,17 @@ local function SyncPlate(set, token, gone, refresh)
     end
     if any then
       local layout = set.layout
-      if refresh or not container:IsShown() or box.anchor ~= frame then
+      if refresh or not box.shown or box.anchor ~= frame then
         container:ClearAllPoints()
         container:SetPoint(layout.point, frame, layout.anchorPoint, layout.x, layout.y)
         box.anchor = frame
         container:Show()
+        box.shown = true
         container:UpdateAllAuras()
       end
     else
       container:Hide()
+      box.shown = false
     end
   end
   for _, entry in ipairs(set.order) do
@@ -3159,6 +3172,7 @@ function ReleasePlates(uid, forget)
   set.order, set.active = {}, false
   for token, box in pairs(set.boxes) do
     box.container:Hide()
+    box.shown = false
     if forget then
       for key in pairs(box.keys) do
         pcall(box.container.SetAuraGroupEnabled, box.container, key, false)
@@ -3201,7 +3215,7 @@ function ConfigurePlates(uid, setData, setRegion, children, isGroup)
   end
   local set = plateSets[uid]
   if not set then
-    set = { uid = uid, boxes = {}, partsByKey = {}, order = {} }
+    set = { uid = uid, boxes = {}, order = {} }
     plateSets[uid] = set
   end
   set.data, set.region, set.isGroup = setData, setRegion, isGroup
@@ -3235,7 +3249,13 @@ function ConfigurePlates(uid, setData, setRegion, children, isGroup)
   for index, child in ipairs(children) do
     local entry = plateEntries[child.uid]
     if entry and entry.set ~= set then
+      local old = entry.set
       DetachPlateEntry(entry)
+      for i = #old.order, 1, -1 do
+        if old.order[i] == entry then
+          table.remove(old.order, i)
+        end
+      end
       entry = nil
     end
     if not entry then
@@ -3245,8 +3265,8 @@ function ConfigurePlates(uid, setData, setRegion, children, isGroup)
     local variant = Variant(child)
     local key = child.uid .. ":" .. variant
     entry.key, entry.variant, entry.data = key, variant, child
-    set.partsByKey[key] = set.partsByKey[key] or {}
-    entry.parts = set.partsByKey[key]
+    plateParts[key] = plateParts[key] or {}
+    entry.parts = plateParts[key]
     for _, part in ipairs(entry.parts) do
       part.member, part.hidden, part.data = entry, entry.hidden, child
     end
@@ -3262,7 +3282,7 @@ function ConfigurePlates(uid, setData, setRegion, children, isGroup)
     entry.unit, entry.filter, entry.filters = "nameplate", Filter(trigger), CandidateFilters(trigger, ids)
     entry.filtersKey, entry.ids, entry.idsKey = FiltersKey(entry.filters), ids, Key(ids)
     entry.anyMode, entry.excludes = AnyAura(trigger), entry.filters.excludeSpellIDs ~= nil
-    -- On its own, or combined per unit, an aura shows one display per nameplate, the one ending soonest.
+    -- Alone or combined per unit the trigger shows one display per nameplate, so Blizzard shows the one ending soonest.
     entry.count = isGroup and not trigger.combinePerUnit and (tonumber(setData.useLimit and setData.limit) or math.huge) or 1
     entry.layout = { layoutIndex = index, elementSpacing = spacing, lineSpacing = lineSpacing, elementWidth = width,
       elementHeight = height }

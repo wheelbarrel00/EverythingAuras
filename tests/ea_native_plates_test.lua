@@ -455,9 +455,23 @@ T.expect(listA.options.maxFrameCount == math.huge and listA.options.layout.layou
 auras.PB.triggers[1].trigger.combinePerUnit = true
 Modify(perUnit)
 T.expect(listB.options.maxFrameCount == 1, "combined per unit an aura shows one per nameplate")
+auras.PB.triggers[1].trigger.debuffType = "HELPFUL"
+Modify(perUnit)
+T.expect(not listA.enabled and not listB.enabled,
+  "an aura Blizzard cannot draw on a nameplate leaves the group's whole nameplate to Everything Auras, so no slot is shared")
+auras.PB.triggers[1].trigger.debuffType = "HARMFUL"
+Modify(perUnit)
+T.expect(listA.enabled and listB.enabled, "and Blizzard draws it again once every aura can")
 perUnit.useAnchorPerUnit = nil
 Modify(perUnit)
 T.expect(not groupBox.shown, "a group no longer by frame hides its nameplate containers")
+auras.PA.width, auras.PB.width = 30, 30
+perUnit.useAnchorPerUnit = true
+Modify(perUnit)
+T.expect(groupBox.shown and listA.buttons[1].width == 30,
+  "grouped by Nameplates again it takes its container back, and the buttons built there follow the aura's size")
+perUnit.useAnchorPerUnit = nil
+Modify(perUnit)
 
 T.section("Nameplate addons that hide Blizzard's health bar")
 local function RunTimers()
@@ -499,6 +513,12 @@ Fire("NAME_PLATE_UNIT_ADDED", "nameplate7")
 T.expect(Box("nameplate7") and Box("nameplate7").point[2] == bar7,
   "while the nameplate itself is not showing yet its bar stays the anchor")
 T.expect(box6.refreshes == reads + 1, "with the anchor unchanged nothing is read again")
+world.units.nameplate6 = "friend"
+Fire("UNIT_FACTION", "nameplate6")
+T.expect(not box6.shown, "a nameplate that turns friendly hides a named debuff's container")
+world.units.nameplate6 = "enemy"
+Fire("UNIT_FACTION", "nameplate6")
+T.expect(box6.shown and box6.refreshes == reads + 2, "and shows it again, reading its auras, when it turns hostile")
 local wrapper = io.open(T.repoRoot .. "/EverythingAuras/AuraEnvironment.lua"):read("*a")
 T.expect(wrapper:find("Private.EAVisibleNameplate(unit, frame)", 1, true),
   "Everything Auras' own nameplate auras find their nameplate the same way")

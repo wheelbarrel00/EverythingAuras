@@ -232,6 +232,7 @@ local function NewRegion(id)
   region.GetFrameLevel = function() return 10 end
   region.GetFrameStrata = function() return "MEDIUM" end
   region.UpdateTime = function(self) self.cooldown:Show() end
+  region.UpdateEffectiveInverse = function(self) self.cooldown:Show() end
   region.subRegions = {}
   regions[id] = region
   return region
@@ -311,6 +312,8 @@ T.expect(container.shown and region.eaNativeOn and not region.icon.visible, "loa
 T.expect(region.modified == "Seal", "the region is modified as usual first")
 region:UpdateTime()
 T.expect(region.cooldown.hidden, "Everything Auras' own swipe stays hidden")
+region:UpdateEffectiveInverse()
+T.expect(region.cooldown.hidden, "also after an Inverse change sets the cooldown again (M33kAuras m103)")
 T.expect(#errors == 0, "no errors")
 
 T.section("Spell IDs")

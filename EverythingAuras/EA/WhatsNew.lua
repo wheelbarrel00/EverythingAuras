@@ -5,20 +5,20 @@ local Private = select(2, ...)
 local L = EverythingAuras.L
 local ui = Private.EAUI
 
-local WHATS_NEW_VERSION = "0.7.0-beta"
+local WHATS_NEW_VERSION = "0.8.0-beta"
 
 local ENTRIES = {
   {
-    title = L["Blizzard draws more of your auras"],
-    desc = L["Many Texture, Text and Progress Texture auras are drawn by Blizzard, in combat too. A texture shows while the aura is there, a text shows one %p, %s or %n with fixed words, and a progress texture fills straight or round. Icon and bar timers use the aura's own time format and keep their Remaining Time colors in combat, and glows that are always on and Square Full White borders are drawn by Blizzard."],
+    title = L["Nameplates in combat"],
+    desc = L["An Auto-Clone aura on Nameplate, anchored to Nameplates or in a dynamic group with Group by Frame set to Nameplates, is drawn by Blizzard on each enemy nameplate, in combat too, even on a nameplate that shows up mid-fight. Your debuffs show the moment they land."],
   },
   {
-    title = L["Dynamic groups in combat"],
-    desc = L["A dynamic group set to Sort None is laid out by Blizzard when it can draw every aura in it, so an aura that drops mid-fight leaves no gap. An Auto-Clone aura there lists every match, the one ending soonest first. On WoW Forever, ForeverAuras' Modern Aura Groups now import as dynamic groups."],
+    title = L["Nameplate addons"],
+    desc = L["With a nameplate addon that hides Blizzard's own nameplate, auras anchored to nameplates now show around the nameplate's frame, the ones Everything Auras draws too. X Offset and Y Offset move them."],
   },
   {
-    title = L["Reminders and filters"],
-    desc = L["An icon set to Show On Always shows its missing look, and Blizzard draws the aura over it while it is there, when that look is the icon itself, desaturated, dimmed or recolored. Filters such as a Total Time of at most a number, a Debuff Type and cast by you keep an aura drawn by Blizzard, and Blizzard draws an aura that names no spell, debuffs on you included."],
+    title = L["Smaller fixes"],
+    desc = L["On icons drawn by Blizzard the swipe sits under the aura's glows and borders, and picking several auras whose Author Options colors differ no longer errors."],
   },
 }
 

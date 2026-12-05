@@ -114,7 +114,7 @@ tinsert(OptionsPrivate.registerRegions, function()
                 .. "\n\n" .. L["With a nameplate addon that hides Blizzard's own nameplate, Blizzard's icons sit around the nameplate's frame instead of that addon's bar, and X Offset and Y Offset move them."]
             end
             local parent = data.parent and EverythingAuras.GetData(data.parent)
-            -- On nameplates an aura on its own, or combined per unit, shows one display per nameplate.
+            -- The trigger shows one display per nameplate here, so Blizzard picks one too.
             local single = plates and (trigger.combinePerUnit or not (type(parent) == "table" and parent.regionType == "dynamicgroup"))
             if type(trigger) == "table" and (not trigger.showClones or single) and Listed(trigger) ~= 1 then
               text = text .. "\n\n" .. L["Blizzard shows the aura that ends soonest, and an aura that never ends last."]
